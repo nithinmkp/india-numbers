@@ -1,0 +1,18 @@
+[project]
+name = "india-numbers"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastexcel>=0.14.0",
+    "great-tables>=0.18.0",
+    "gt-extras>=0.0.7",
+    "ipykernel>=6.30.0",
+    "jupyter>=1.1.1",
+    "plotnine>=0.15.0",
+    "polars>=1.32.0",
+    "pyarrow>=21.0.0",
+    "pyjanitor>=0.31.0",
+    "selenium>=4.34.2",
+]

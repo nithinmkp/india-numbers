@@ -1,0 +1,135 @@
+---
+title: "India in Numbers"
+engine: knitr
+author: "Nithin"
+execute: 
+  echo: false
+  message: false
+
+---
+
+# The Data
+The data for this exercise comes from **MoSPI**
+
+
+```{r}
+#| label: set-up R
+#| echo: false
+#| message: false
+
+
+if (!require(pacman)) {
+  install.packages("pacman")
+}
+pacman::p_load(
+ reticulate,
+ rmarkdown,
+ knitr
+)
+use_virtualenv(here::here(".venv"))
+```
+
+```{python}
+#| label: set-up python
+#| echo: false
+
+
+import polars as pl
+import janitor.polars
+from pathlib import Path
+import polars.selectors as cs
+from great_tables import *
+import gt_extras as gte
+
+```
+
+# Load the data
+
+```{python}
+#| label: load-data
+clean_data = Path("Data/cleaned")
+data = pl.read_parquet(clean_data/"heatwave.parquet").drop_nulls()
+data.head()
+```
+
+## Pivot the Data
+
+```{python}
+#| label: pivot-data
+data = data.unpivot(cs.numeric(),
+index = "state",variable_name = "year",value_name = "days")
+```
+
+```{python}
+data = data.with_columns(
+    pl.concat_str(
+        [
+            pl.col("year").cast(pl.Utf8),  # convert numeric to string
+            pl.lit("-12-01")
+        ],
+        separator=""
+    ).str.strptime(pl.Date, format="%Y-%m-%d").alias("date")
+).drop('year')
+```
+
+# Calculate the Average Hot days for each State
+
+```{python}
+#| label: summarise 
+
+
+avg_days = data.group_by("state").agg(
+    pl.col("days").mean().alias("avg_days")
+).sort("avg_days", descending=True).head(10)
+
+avg_days = avg_days.with_columns(
+    pl.col("avg_days").round(2)
+)
+```
+
+```{python}
+avg_days = avg_days.with_columns(
+    pl.concat_str(
+        [
+            pl.lit("images/"),
+            pl.col('state'),
+            pl.lit(".png")
+        ]
+    ).alias("image").str.strip_chars(),
+    pl.concat_str(
+        [
+            pl.lit("maps/"),
+            pl.col('state'),
+            pl.lit(".png")
+        ]
+    ).alias("maps").str.strip_chars()
+
+)
+
+```
+
+```{python}
+#| label: GT table
+
+(
+    GT(avg_days)
+    .data_color("avg_days", palette=["white", "red"])
+    .tab_source_note(
+        source_note="Source: MoSPI."
+    )
+    .tab_source_note(source_note="top 10 states; Data for some states are not available.")
+    .fmt_image(['image','maps'])
+    .cols_move_to_start(['image','maps'])
+     .cols_label(
+        state="State",
+        avg_days="Average Hot Days",
+        maps = "",
+        image = ""
+    )
+    .tab_header(
+        "State-wise Average Hot Days in 2024"
+    )
+    
+    
+).save("gt_heat.png",scale=1.2)
+```
